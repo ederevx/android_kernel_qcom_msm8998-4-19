@@ -62,7 +62,7 @@ index 946966dc..3c0e684c 100644
 +
  endmenu
 diff --git a/kernel/core/init.c b/kernel/core/init.c
-index 9be09872..bc553891 100644
+index e6562de1..b62200ad 100644
 --- a/kernel/core/init.c
 +++ b/kernel/core/init.c
 @@ -5,6 +5,9 @@
@@ -73,9 +73,9 @@ index 9be09872..bc553891 100644
 +#include <linux/susfs.h>
 +#endif
  
+ #include "preinit/preinit.h"
  #include "policy/allowlist.h"
- #include "policy/app_profile.h"
-@@ -133,6 +136,10 @@ int __init kernelsu_init(void)
+@@ -134,6 +137,10 @@ int __init kernelsu_init(void)
          return -ENOSYS;
      }
  
@@ -86,7 +86,7 @@ index 9be09872..bc553891 100644
  	ksu_feature_init();
  
  	ksu_sulog_init();
-@@ -154,7 +161,8 @@ int __init kernelsu_init(void)
+@@ -155,7 +162,8 @@ int __init kernelsu_init(void)
  	if (ksu_late_loaded) {
  		pr_info("late load mode, skipping kprobe hooks\n");
  
@@ -160,7 +160,7 @@ index 3dddf937..748b9216 100644
      return 0;
  }
 diff --git a/kernel/runtime/ksud_integration.c b/kernel/runtime/ksud_integration.c
-index f3295f47..0a7a998f 100644
+index cb24420d..e7597f69 100644
 --- a/kernel/runtime/ksud_integration.c
 +++ b/kernel/runtime/ksud_integration.c
 @@ -269,7 +269,8 @@ static bool check_argv(struct user_arg_ptr argv, int index,
@@ -194,10 +194,10 @@ index f3295f47..0a7a998f 100644
  						init_second_stage_executed = true;
  					}
 diff --git a/kernel/selinux/rules.c b/kernel/selinux/rules.c
-index b7a40522..a76090dd 100644
+index abcdd75f..0f5d017c 100644
 --- a/kernel/selinux/rules.c
 +++ b/kernel/selinux/rules.c
-@@ -198,12 +198,13 @@ static int apply_kernelsu_rules_fn(void *ptr)
+@@ -204,12 +204,13 @@ static int apply_kernelsu_rules_fn(void *ptr)
      ksu_allow(db, "system_server", KERNEL_SU_DOMAIN, "process", "getpgid");
      ksu_allow(db, "system_server", KERNEL_SU_DOMAIN, "process", "sigkill");
  
@@ -213,7 +213,7 @@ index b7a40522..a76090dd 100644
  
  	if (!getenforce()) {
  		pr_info("SELinux permissive or disabled, apply rules!\n");
-@@ -219,7 +220,7 @@ void apply_kernelsu_rules()
+@@ -225,7 +226,7 @@ void apply_kernelsu_rules()
  	}
  	db = &pol->policydb;
  
@@ -222,7 +222,7 @@ index b7a40522..a76090dd 100644
  
  	rcu_assign_pointer(selinux_state.policy, pol);
  	synchronize_rcu();
-@@ -228,6 +229,8 @@ void apply_kernelsu_rules()
+@@ -234,6 +235,8 @@ void apply_kernelsu_rules()
  	reset_avc_cache();
  out_unlock:
  	mutex_unlock(&selinux_state.policy_mutex);
@@ -231,7 +231,7 @@ index b7a40522..a76090dd 100644
  #else
  
  	db = get_policydb();
-@@ -245,25 +248,19 @@ out_unlock:
+@@ -251,25 +254,19 @@ out_unlock:
  	 */
  	write_lock(lock);
  
@@ -260,7 +260,7 @@ index b7a40522..a76090dd 100644
  }
  
  #define KSU_SEPOLICY_MAX_BATCH_SIZE (8U * 1024U * 1024U)
-@@ -653,6 +650,7 @@ static int handle_sepolicy_fn(void *data)
+@@ -659,6 +656,7 @@ static int handle_sepolicy_fn(void *data)
  {
  	struct sepol_batch_cursor cursor;
  	int ret = 0;
@@ -268,7 +268,7 @@ index b7a40522..a76090dd 100644
  	u32 cmd_index = 0;
  	int success_cmd_count = 0;
  
-@@ -704,6 +702,9 @@ static int handle_sepolicy_fn(void *data)
+@@ -710,6 +708,9 @@ static int handle_sepolicy_fn(void *data)
  	}
  
  out:
@@ -278,7 +278,7 @@ index b7a40522..a76090dd 100644
  	*(int *)(ctx->ctx_success_cmd_count) = success_cmd_count;
  	return ret;
  }
-@@ -754,13 +755,10 @@ int handle_sepolicy(void __user *user_data, u64 data_len)
+@@ -760,13 +761,10 @@ int handle_sepolicy(void __user *user_data, u64 data_len)
  	ret = handle_sepolicy_fn((void *)&ctx);
  
  	write_unlock(lock);
@@ -374,10 +374,10 @@ index f9f1b757..27c495c1 100644
  int handle_sepolicy(void __user *user_data, u64 data_len);
  
 diff --git a/kernel/selinux/sepolicy.c b/kernel/selinux/sepolicy.c
-index 89c30339..6c76d8c4 100644
+index d29a9899..03379c36 100644
 --- a/kernel/selinux/sepolicy.c
 +++ b/kernel/selinux/sepolicy.c
-@@ -88,7 +88,7 @@ static bool add_typeattribute(struct policydb *db, const char *type,
+@@ -104,7 +104,7 @@ static bool add_typeattribute(struct policydb *db, const char *type,
  // https://elixir.bootlin.com/linux/v5.9-rc1/source/security/selinux/ss/symtab.h
  #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 9, 0)
  #define symtab_search(s, name) hashtab_search((s)->table, name)
@@ -386,7 +386,7 @@ index 89c30339..6c76d8c4 100644
  #endif
  
  #define avtab_for_each(avtab, cur)                                             \
-@@ -130,7 +130,8 @@ static struct avtab_node *get_avtab_node(struct policydb *db,
+@@ -146,7 +146,8 @@ static struct avtab_node *get_avtab_node(struct policydb *db,
              avdatum.u.data = key->specified == AVTAB_AUDITDENY ? ~0U : 0U;
          }
          /* this is used to get the node - insertion is actually unique */
@@ -396,7 +396,7 @@ index 89c30339..6c76d8c4 100644
          if (!node)
              return NULL;
  
-@@ -713,7 +714,7 @@ out:
+@@ -729,7 +730,7 @@ out:
              goto free_key_pre57;
          }
          trans->otype = def->value;
@@ -405,7 +405,7 @@ index 89c30339..6c76d8c4 100644
              pr_err("add_filename_trans: hashtab_insert failed\n");
              goto free_name_pre57;
          }
-@@ -1182,81 +1183,31 @@ bool ksu_genfscon(struct policydb *db, const char *fs_name, const char *path,
+@@ -1210,81 +1211,31 @@ bool ksu_genfscon(struct policydb *db, const char *fs_name, const char *path,
      return add_genfscon(db, fs_name, path, ctx);
  }
  
@@ -507,7 +507,7 @@ index 89c30339..6c76d8c4 100644
  }
  
  #ifdef SELINUX_POLICY_INSTEAD_SELINUX_SS
-@@ -1434,7 +1385,8 @@ static int copy_avtab(struct avtab *new_avtab, struct avtab *old_avtab)
+@@ -1462,7 +1413,8 @@ static int copy_avtab(struct avtab *new_avtab, struct avtab *old_avtab)
      for (i = 0; i < old_avtab->nslot; i++) {
          n = old_avtab->htable[i];
          while (n) {
@@ -518,10 +518,10 @@ index 89c30339..6c76d8c4 100644
                  ret = -ENOMEM;
                  goto out_free;
 diff --git a/kernel/supercall/dispatch.c b/kernel/supercall/dispatch.c
-index 12e19c52..4c61d9ed 100644
+index 92724041..2c0ba8f6 100644
 --- a/kernel/supercall/dispatch.c
 +++ b/kernel/supercall/dispatch.c
-@@ -5,6 +5,9 @@
+@@ -7,6 +7,9 @@
  #include <linux/uaccess.h>
  #include <linux/version.h>
  #include <linux/thread_info.h>
@@ -531,7 +531,7 @@ index 12e19c52..4c61d9ed 100644
  
  #include "uapi/supercall.h"
  #include "supercall/internal.h"
-@@ -134,6 +137,9 @@ static int do_report_event(void __user *arg)
+@@ -138,6 +141,9 @@ static int do_report_event(void __user *arg)
  				pr_info("boot_complete triggered\n");
  				on_boot_completed();
  			}

@@ -14,15 +14,31 @@ KernelSU-Next or by the SUSFS project.
 
 ## Provenance
 
-- Driver: <https://github.com/KernelSU-Next/KernelSU-Next>, pinned at
-  `465490a26667ba4cf00b3be975a7e28e53978829`. That commit is the parent of the
-  one that raised the supercall UAPI to 6, so it declares UAPI 5 and pairs with
-  the released `v3.4.2` manager the device runs. Always clone the canonical
-  repository, never a fork.
+- Driver: <https://github.com/KernelSU-Next/KernelSU-Next>, canonical
+  `legacy` history, pinned at
+  `e5f5ec998de88b9fc43c62cff8f7ae12d3f4800a`. This driver declares supercall
+  UAPI 6. The released `v3.4.2` manager and ksud use UAPI 5 and are incompatible
+  with this driver. Use a matching UAPI-6 manager and daemon before deploying
+  this kernel. Always clone the canonical repository, never a fork.
 - Glue: `0001-susfs-glue.patch` - 10 files, +250 lines, 94 deletions: the
   SUSFS Kconfig block, the init and setuid hooks, the SID caches, the supercall
   dispatch, and the `sepolicy.c` insert paths. It is the single record of the
   driver adaptation; no copy is kept under `drivers/`.
+
+## Userspace compatibility
+
+The daemon checks the kernel supercall UAPI before post-fs-data, services and
+boot-completed processing. A mismatch prevents those stages from running.
+Updating the kernel alone does not update the installed daemon.
+
+The upstream userspace revision
+`b810f4c6e78bbde8fba7a5f5d2d9c609634092ab` declares UAPI 6. It is a candidate
+for compatibility testing. Its manager signature, daemon installation and
+runtime behavior require separate validation.
+
+This legacy driver includes preinit sources, but the manual-hook integration
+does not establish support for the preinit runner or the symbol-lookup ioctl.
+Verify those capabilities independently before relying on them.
 
 ## Kernel coupling
 
@@ -32,8 +48,10 @@ The patch requires a kernel at or after `d1575e817b6` ("selinux: accept caller
 arguments (`security/selinux/ss/hashtab.h`, `avtab.h`). The patch's `sepolicy.c`
 insert sites pass `GFP_ATOMIC`, because KernelSU mutates the live policy with
 the policy rwlock write side held, which disables preemption for the whole run.
-On an older kernel this patch does not build (three-argument calls against the
-four-argument prototypes), and the pre-`d1575e817b6` shape reintroduces
+The policy-copy path passes `GFP_KERNEL`, because that copy runs where sleeping
+is allowed. On an older kernel this patch does not build (three-argument calls
+against the four-argument prototypes), and the pre-`d1575e817b6` shape
+reintroduces
 `sleeping function called from invalid context` at
 `security/selinux/ss/hashtab.c:47`. The two sides travel together: the kernel
 commit alone leaves the driver without its matching adaptation, and the patch
@@ -57,31 +75,45 @@ together with that commit.
 
 ## Preparation
 
-Run from the kernel tree root, on a clean tree. The clone is destructive by
-design: the driver must be fresh, so any earlier checkout is removed first.
-Every step after it is guarded or idempotent and is safe to re-run on a tree that
-is already prepared.
+Run from the kernel tree root, on a clean tree with no `KernelSU-Next` checkout.
 
 ```sh
-rm -rf KernelSU-Next
+set -eu
+
+test ! -e KernelSU-Next
 git clone https://github.com/KernelSU-Next/KernelSU-Next.git KernelSU-Next
-git -C KernelSU-Next checkout --detach 465490a26667ba4cf00b3be975a7e28e53978829
-git -C KernelSU-Next rev-parse HEAD          # must print the pin
-git -C KernelSU-Next status --porcelain      # must print nothing
+git -C KernelSU-Next checkout --detach \
+    e5f5ec998de88b9fc43c62cff8f7ae12d3f4800a
+
+test "$(git -C KernelSU-Next rev-parse HEAD)" = \
+    e5f5ec998de88b9fc43c62cff8f7ae12d3f4800a
+
+test -z "$(git -C KernelSU-Next status --porcelain)"
+
 (cd patches/kernelsu-next && sha256sum -c SHA256SUMS)
-if git -C KernelSU-Next apply --reverse --check "$PWD/patches/kernelsu-next/0001-susfs-glue.patch" 2>/dev/null; then
-        echo "glue already applied"
-else
-        git -C KernelSU-Next apply --check "$PWD/patches/kernelsu-next/0001-susfs-glue.patch"
-        git -C KernelSU-Next apply "$PWD/patches/kernelsu-next/0001-susfs-glue.patch"
+
+patch="$PWD/patches/kernelsu-next/0001-susfs-glue.patch"
+
+git -C KernelSU-Next apply --check "$patch"
+git -C KernelSU-Next apply "$patch"
+git -C KernelSU-Next diff --binary | cmp - "$patch"
+
+if [ ! -e drivers/kernelsu ] && [ ! -L drivers/kernelsu ]; then
+    ln -s ../KernelSU-Next/kernel drivers/kernelsu
 fi
-[ -e drivers/kernelsu ] || { rm -f drivers/kernelsu; ln -s ../KernelSU-Next/kernel drivers/kernelsu; }
+
+test "$(readlink -f drivers/kernelsu)" = \
+    "$(readlink -f KernelSU-Next/kernel)"
+```
+
+Build separately:
+
+```sh
 ~/scripts/build_kernel -s msm8998-4-19 -b msm8998-oneplus-k -k -p
 ```
 
-The sanctioned build does not apply the glue itself: `build_kernel` only adds
-`KSU_DEFINED=1` to the make variables and never clones, resets, or patches the
-driver checkout, so a prepared checkout is an input to the build, not something
-the build produces. Re-running the recipe never reuses a patched tree: the
-checkout is replaced, the apply is skipped when the glue is already in place,
-and the symlink is only created when it is absent.
+Tagged builds substitute the selected `msm8998-oneplus-k-*` tag for the branch
+argument. The sanctioned build does not apply the glue itself: `build_kernel`
+only adds `KSU_DEFINED=1` to the make variables and never clones, resets, or
+patches the driver checkout, so a prepared checkout is an input to the build,
+not something the build produces.

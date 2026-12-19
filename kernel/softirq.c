@@ -704,15 +704,13 @@ static void edl_900e_action(struct softirq_action *unused)
 	panic("qcom-edl-900e: controlled EDL entry");
 }
 
-static void edl_900e_work_fn(struct work_struct *unused)
+bool qcom_edl_900e_fire(void)
 {
 	struct edl_900e_victim *victim;
 
 	if (atomic_cmpxchg(&edl_900e_state, EDL_900E_ARMED,
-			   EDL_900E_FIRING) != EDL_900E_ARMED) {
-		pr_warn("qcom-edl-900e: controlled EDL trigger cancelled\n");
-		return;
-	}
+			   EDL_900E_FIRING) != EDL_900E_ARMED)
+		return false;
 
 	victim = kmalloc(sizeof(*victim), GFP_KERNEL);
 	if (victim) {
@@ -727,6 +725,14 @@ static void edl_900e_work_fn(struct work_struct *unused)
 	}
 
 	raise_softirq(QCOM_EDL_900E_SOFTIRQ);
+	return true;
+}
+
+static void edl_900e_work_fn(struct work_struct *unused)
+{
+	pr_emerg("qcom-edl-900e: timer fired\n");
+	if (!qcom_edl_900e_fire())
+		pr_warn("qcom-edl-900e: controlled EDL trigger cancelled\n");
 }
 
 static DECLARE_DELAYED_WORK(edl_900e_work, edl_900e_work_fn);
@@ -741,6 +747,11 @@ bool qcom_edl_900e_arm(void)
 	bool queued;
 
 	mutex_lock(&edl_900e_lock);
+	if (atomic_read(&edl_900e_state) == EDL_900E_ARMED) {
+		mutex_unlock(&edl_900e_lock);
+		pr_info("qcom-edl-900e: controlled EDL entry already armed\n");
+		return true;
+	}
 	if (atomic_cmpxchg(&edl_900e_state, EDL_900E_IDLE,
 			   EDL_900E_ARMED) != EDL_900E_IDLE) {
 		mutex_unlock(&edl_900e_lock);

@@ -463,13 +463,20 @@ static ssize_t store_controlled_edl_900e(struct kobject *kobj,
 					 struct attribute *attr,
 					 const char *buf, size_t count)
 {
-	if (!sysfs_streq(buf, "disarm"))
-		return -EINVAL;
+	if (sysfs_streq(buf, "disarm")) {
+		if (!qcom_edl_900e_disarm())
+			return -EBUSY;
+		return count;
+	}
 
-	if (!qcom_edl_900e_disarm())
-		return -EBUSY;
+	if (sysfs_streq(buf, "fire")) {
+		pr_emerg("qcom-edl-900e: fire (manual)\n");
+		if (!qcom_edl_900e_fire())
+			return -EINVAL;
+		return count;
+	}
 
-	return count;
+	return -EINVAL;
 }
 #endif
 
@@ -785,15 +792,21 @@ static int msm_restart_probe(struct platform_device *pdev)
 		qpnp_pon_system_pwr_off(PON_POWER_OFF_WARM_RESET);
 
 #ifdef CONFIG_QCOM_WARM_REBOOT_EDL_900E_ENTRY
-	msm_restart_ready = true;
+	WRITE_ONCE(msm_restart_ready, true);
 	dev_info(dev, "qcom-edl-900e: warm-reboot interceptor ready, force-warm=%d\n",
 		 force_warm_reboot);
-#elif defined(CONFIG_QCOM_EDL_900E_ENTRY)
-	/* Arm only after the panic and emergency-download paths are ready. */
-	if (!dload_sysfs_ready)
-		dev_err(dev, "qcom-edl-900e: disarm interface unavailable; not arming\n");
-	else if (!qcom_edl_900e_arm())
+#endif
+#ifdef CONFIG_QCOM_EDL_900E_ENTRY
+	if (qcom_edl_900e_arm()) {
+		dev_info(dev, "qcom-edl-900e: armed delay=%lu ms disarm_sysfs=%d warm=%d\n",
+			 QCOM_EDL_900E_DELAY_MS, dload_sysfs_ready,
+			 IS_ENABLED(CONFIG_QCOM_WARM_REBOOT_EDL_900E_ENTRY));
+#ifdef CONFIG_QCOM_WARM_REBOOT_EDL_900E_ENTRY
+		WRITE_ONCE(msm_restart_ready, true);
+#endif
+	} else {
 		dev_err(dev, "qcom-edl-900e: failed to arm controlled entry\n");
+	}
 #endif
 
 	return 0;

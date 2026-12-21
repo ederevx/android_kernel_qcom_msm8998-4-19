@@ -72,7 +72,7 @@ struct ion_custom_data {
  * @length:	length of handle to flush
  *
  * Performs cache operations on the handle. If p is the start address
- * of the handle, p + offset through p + offset + length will have
+ * of the handle, p  offset through p  offset  length will have
  * the cache operations performed.
  */
 struct ion_flush_data {

@@ -127,6 +127,7 @@ static long ion_legacy_custom_ioctl(const struct ion_custom_data *custom)
 }
 #endif
 
+
 long ion_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 {
 	int ret = 0;

@@ -24,6 +24,10 @@ KernelSU-Next or by the SUSFS project.
   SUSFS Kconfig block, the init and setuid hooks, the SID caches, the supercall
   dispatch, and the `sepolicy.c` insert paths. It is the single record of the
   driver adaptation; no copy is kept under `drivers/`.
+- Clean guard: `0002-kbuild-guard-hook-check.patch` - 1 file: skip the
+  hook-presence error when `CONFIG_KSU` is unset, because the kernel clean
+  target includes `Kbuild` without loading `.config`; a build with
+  `CONFIG_KSU=y` still fails unless a hook is selected.
 
 ## Userspace compatibility
 
@@ -92,11 +96,17 @@ test -z "$(git -C KernelSU-Next status --porcelain)"
 
 (cd patches/kernelsu-next && sha256sum -c SHA256SUMS)
 
-patch="$PWD/patches/kernelsu-next/0001-susfs-glue.patch"
+for patch in patches/kernelsu-next/0001-susfs-glue.patch \
+             patches/kernelsu-next/0002-kbuild-guard-hook-check.patch
+do
+    git -C KernelSU-Next apply --check "$patch"
+    git -C KernelSU-Next apply "$patch"
+done
 
-git -C KernelSU-Next apply --check "$patch"
-git -C KernelSU-Next apply "$patch"
-git -C KernelSU-Next diff --binary | cmp - "$patch"
+git -C KernelSU-Next diff --binary -- kernel/Kbuild |
+    cmp - patches/kernelsu-next/0002-kbuild-guard-hook-check.patch
+git -C KernelSU-Next diff --binary -- . ':(exclude)kernel/Kbuild' |
+    cmp - patches/kernelsu-next/0001-susfs-glue.patch
 
 if [ ! -e drivers/kernelsu ] && [ ! -L drivers/kernelsu ]; then
     ln -s ../KernelSU-Next/kernel drivers/kernelsu

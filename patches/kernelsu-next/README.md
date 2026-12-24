@@ -99,11 +99,12 @@ test -z "$(git -C KernelSU-Next status --porcelain)"
 for patch in patches/kernelsu-next/0001-susfs-glue.patch \
              patches/kernelsu-next/0002-kbuild-guard-hook-check.patch
 do
-    git -C KernelSU-Next apply --check "$patch"
-    git -C KernelSU-Next apply "$patch"
+    git -C KernelSU-Next apply --check "$PWD/$patch"
+    git -C KernelSU-Next apply "$PWD/$patch"
 done
 
-git -C KernelSU-Next diff --binary -- kernel/Kbuild |
+git -C KernelSU-Next -c diff.suppressBlankEmpty=true \
+    diff --binary -- kernel/Kbuild |
     cmp - patches/kernelsu-next/0002-kbuild-guard-hook-check.patch
 git -C KernelSU-Next diff --binary -- . ':(exclude)kernel/Kbuild' |
     cmp - patches/kernelsu-next/0001-susfs-glue.patch
